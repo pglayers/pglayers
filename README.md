@@ -173,6 +173,7 @@ profile images, plus Kubernetes ImageVolume and CloudNativePG integration.
 | [pg_jsonschema](https://github.com/supabase/pg_jsonschema) | 0.3.4 | 17, 18 | JSON Schema validation |
 | [pg_lake](https://github.com/Snowflake-Labs/pg_lake) | 3.6.2 | 17, 18, 19 | Iceberg and data lake access (Parquet, CSV, JSON via DuckDB) |
 | [pg_net](https://github.com/supabase/pg_net) | 0.20.5 | 17, 18, 19 | Async non-blocking HTTP/HTTPS requests |
+| [pg_parquet](https://github.com/CrunchyData/pg_parquet) | 0.6.2 | 17, 18, 19 | Read and write Parquet files (local, S3, Azure, GCS, HTTP) via COPY |
 | [pg_partman](https://github.com/pgpartman/pg_partman) | 5.4.3 | 17, 18, 19 | Automated table partition management |
 | [pg_permissions](https://github.com/cybertec-postgresql/pg_permissions) | 1.4.1 | 17, 18, 19 | Review and audit object permissions against a desired state |
 | [pg_qualstats](https://github.com/powa-team/pg_qualstats) | 2.1.4 | 17, 18, 19 | Statistics collector for WHERE clause predicates |
@@ -259,6 +260,7 @@ Extensions that need this:
 | pg_hint_plan | `pg_hint_plan` |
 | pg_lake | `pg_extension_base` |
 | pg_net | `pg_net` |
+| pg_parquet | `pg_parquet` |
 | pg_partman | `pg_partman_bgw` |
 | pg_qualstats | `pg_qualstats` |
 | pg_show_plans | `pg_show_plans` |
@@ -442,6 +444,31 @@ Pipelines created with `schedule := NULL` are not scheduled and can be run
 by hand with `CALL incremental.execute_pipeline('<name>')`. File list
 pipelines list new files with pg_lake's `lake_file.list` by default, so
 they pair with the `pg_lake` layer.
+
+### pg_parquet
+
+pg_parquet hooks `COPY` and must be preloaded
+(`shared_preload_libraries = 'pg_parquet'`, set automatically in the full
+profile). It reads and writes Parquet files on the server's filesystem, on
+`s3://`, `az://` and `gs://` object stores, and over `http(s)://`:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pg_parquet;
+COPY my_table TO '/tmp/my_table.parquet' WITH (format 'parquet', compression 'zstd');
+COPY my_table FROM '/tmp/my_table.parquet';
+CREATE TABLE inferred () WITH (load_from = '/tmp/my_table.parquet');
+SELECT * FROM parquet.schema('/tmp/my_table.parquet');
+```
+
+Local files follow the usual server-side `COPY` rules (superuser, or
+`pg_read_server_files` / `pg_write_server_files`). Object stores need the
+`parquet_object_store_read` / `parquet_object_store_write` roles, and their
+credentials come from the postgres process environment (e.g.
+`docker run -e AWS_ACCESS_KEY_ID=... -e AWS_SECRET_ACCESS_KEY=... -e AWS_REGION=...`,
+`AZURE_STORAGE_*`, `GOOGLE_SERVICE_ACCOUNT_*`) or from `~/.aws`, `~/.azure`
+config files in the postgres user's home. See the
+[upstream documentation](https://github.com/CrunchyData/pg_parquet#object-store-support)
+for every option, per-role session profiles, and credentials in GUCs.
 
 ### pg_stat_kcache
 

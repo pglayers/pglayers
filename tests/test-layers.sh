@@ -492,6 +492,7 @@ declare -A EXT_SQL_NAMES=(
     [pg_jsonschema]="pg_jsonschema"
     [pg_lake]="pg_lake"
     [pg_net]="pg_net"
+    [pg_parquet]="pg_parquet"
     [pg_partman]="pg_partman"
     [pg_qualstats]="pg_qualstats"
     [pg_re2]="re2"
