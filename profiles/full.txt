@@ -39,6 +39,7 @@ pglogical
 pgmq
 pg_net
 pgnodemx
+pg_parquet
 pg_partman
 pgpcre
 pg_permissions
