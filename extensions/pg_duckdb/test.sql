@@ -22,3 +22,19 @@ SELECT CASE
     THEN 'PASS pg_duckdb: DuckDB aggregation'
     ELSE 'FAIL pg_duckdb: DuckDB aggregation'
 END;
+
+-- Test: scan/filter a PostgreSQL heap through DuckDB (exercises PG's table API)
+CREATE TABLE pg_duckdb_test_data (id integer, amount integer);
+INSERT INTO pg_duckdb_test_data VALUES (1, 10), (2, 20), (3, 30);
+
+SET duckdb.force_execution = true;
+SELECT CASE
+    WHEN sum(amount) = 50
+    THEN 'PASS pg_duckdb: DuckDB scans PostgreSQL table'
+    ELSE 'FAIL pg_duckdb: DuckDB scans PostgreSQL table'
+END
+FROM pg_duckdb_test_data
+WHERE id >= 2;
+RESET duckdb.force_execution;
+
+DROP TABLE pg_duckdb_test_data;

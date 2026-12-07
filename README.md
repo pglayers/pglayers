@@ -149,7 +149,7 @@ profile images, plus Kubernetes ImageVolume and CloudNativePG integration.
 | [hypopg](https://github.com/HypoPG/hypopg) | 1.4.3 | 17, 18, 19 | Hypothetical indexes for what-if analysis |
 | [icu_ext](https://github.com/dverite/icu_ext) | 1.11.0 | 17, 18, 19 | ICU functions: Unicode names, transliteration, spellout, collation |
 | [ip4r](https://github.com/RhodiumToad/ip4r) | 2.4.3 | 17, 18, 19 | IPv4/IPv6 range data types with GiST indexing |
-| [jsquery](https://github.com/postgrespro/jsquery) | 1.2 | 17, 18 | JSON query language with GIN indexing |
+| [jsquery](https://github.com/postgrespro/jsquery) | 1.2 | 17, 18, 19 | JSON query language with GIN indexing |
 | [orafce](https://github.com/orafce/orafce) | 4.16.7 | 17, 18, 19 | Oracle compatibility functions and packages |
 | [periods](https://github.com/xocolatl/periods) | 1.2.3 | 17, 18 | SQL:2016 application-time PERIODs and system versioning |
 | [pg_background](https://github.com/vibhorkum/pg_background) | 2.0.2 | 17, 18, 19 | Run SQL in background worker processes |
@@ -162,9 +162,9 @@ profile images, plus Kubernetes ImageVolume and CloudNativePG integration.
 | [pg_bigm](https://github.com/pgbigm/pg_bigm) | 1.2-20261118 | 17, 18, 19 | 2-gram full text search (better for CJK languages) |
 | [pg_clickhouse](https://github.com/ClickHouse/pg_clickhouse) | 0.11.1 | 17, 18, 19 | Query ClickHouse databases from PostgreSQL (FDW with pushdown; depends on `re2` for regex pushdown) |
 | [pg_cron](https://github.com/citusdata/pg_cron) | 1.6.8 | 17, 18, 19 | Job scheduler (periodic jobs inside the database) |
-| [pg_duckdb](https://github.com/duckdb/pg_duckdb) | 1.2.0 | 17, 18 | DuckDB columnar analytics engine embedded in Postgres |
+| [pg_duckdb](https://github.com/duckdb/pg_duckdb) | 1.2.2 | 17, 18, 19 | DuckDB columnar analytics engine embedded in Postgres |
 | [pg_durable](https://github.com/microsoft/pg_durable) | 0.2.9 | 17, 18 | In-database durable execution (fault-tolerant workflows) |
-| [pg_failover_slots](https://github.com/EnterpriseDB/pg_failover_slots) | 1.2.1 | 17, 18 | Logical replication slot manager for failover |
+| [pg_failover_slots](https://github.com/EnterpriseDB/pg_failover_slots) | 1.2.1 | 17, 18, 19 | Logical replication slot manager for failover |
 | [pg_graphql](https://github.com/supabase/pg_graphql) | 1.6.1 | 17, 18 | GraphQL support for PostgreSQL |
 | [pg_hashids](https://github.com/iCyberon/pg_hashids) | 1.2.1 | 17, 18, 19 | Short unique hash IDs from integers |
 | [pg_hint_plan](https://github.com/ossc-db/pg_hint_plan) | 1.7.2 (PG17), 1.8.1 (PG18), 1.9.0 (PG19) | 17, 18, 19 | Tweak execution plans using hints in SQL comments |
@@ -196,14 +196,14 @@ profile images, plus Kubernetes ImageVolume and CloudNativePG integration.
 | [pgpcre](https://github.com/petere/pgpcre) | 0.20190509 | 17, 18, 19 | Perl-compatible regular expression (PCRE) type and functions |
 | [pgrouting](https://github.com/pgRouting/pgrouting) | 4.0.1 | 17, 18, 19 | Geospatial routing and network analysis on PostGIS |
 | [pgsodium](https://github.com/michelp/pgsodium) | 3.1.11 | 17, 18, 19 | Modern cryptography using libsodium |
-| [pgsphere](https://github.com/postgrespro/pgsphere) | 1.5.2 | 17, 18 | Spherical data types (points, circles, polygons) for astronomy/geo |
+| [pgsphere](https://github.com/postgrespro/pgsphere) | 1.5.2 | 17, 18, 19 | Spherical data types (points, circles, polygons) for astronomy/geo |
 | [pgtap](https://github.com/theory/pgtap) | 1.3.4 | 17, 18, 19 | Unit testing framework for PostgreSQL |
 | [pgtt](https://github.com/darold/pgtt) | 4.5 | 17, 18, 19 | Oracle-style Global Temporary Tables |
 | [pgvector](https://github.com/pgvector/pgvector) | 0.8.5 | 17, 18, 19 | Vector similarity search for AI/embeddings |
 | [pgvectorscale](https://github.com/timescale/pgvectorscale) | 0.9.0 | 17, 18 | High-performance vector search with DiskANN (complements pgvector) |
 | [pljs](https://github.com/plv8/pljs) | 1.0.5 | 17, 18 | JavaScript (QuickJS) procedural language |
 | [plpgsql_check](https://github.com/okbob/plpgsql_check) | 2.10.1 | 17, 18, 19 | PL/pgSQL linter and validator |
-| [plprofiler](https://github.com/bigsql/plprofiler) | 4.2.5 | 17, 18 | Performance profiler for PL/pgSQL functions |
+| [plprofiler](https://github.com/bigsql/plprofiler) | 4.2.5 | 17, 18, 19 | Performance profiler for PL/pgSQL functions |
 | [plv8](https://github.com/plv8/plv8) | 3.2.5 | 17, 18, 19 | JavaScript (V8) procedural language |
 | [PostGIS](https://github.com/postgis/postgis) | 3.7.0 | 17, 18, 19 | Geospatial extensions (geometry, geography, raster, MVT) |
 | [postgres_protobuf](https://github.com/mpartel/postgres-protobuf) | 0.3.2 | 17, 18, 19 | Protocol Buffer support (query, convert to/from JSON) |
@@ -214,7 +214,7 @@ profile images, plus Kubernetes ImageVolume and CloudNativePG integration.
 | [semver](https://github.com/theory/pg-semver) | 0.41.0 | 17, 18, 19 | Semantic version data type |
 | [set_user](https://github.com/pgaudit/set_user) | 4.2.0 | 17, 18, 19 | Auditable privilege escalation control (set_user/reset_user) |
 | [tdigest](https://github.com/tvondra/tdigest) | 1.4.4 | 17, 18, 19 | T-digest for quantile and percentile estimation |
-| [tds_fdw](https://github.com/tds-fdw/tds_fdw) | 2.0.5 | 17, 18 | Foreign data wrapper for SQL Server and Sybase |
+| [tds_fdw](https://github.com/tds-fdw/tds_fdw) | 2.0.5 | 17, 18, 19 | Foreign data wrapper for SQL Server and Sybase |
 | [temporal_tables](https://github.com/arkhipov/temporal_tables) | 1.2.2 | 17, 18, 19 | System-period temporal tables |
 | [timescaledb](https://github.com/timescale/timescaledb) | 2.28.2 | 17, 18 | Time-series hypertables, compression, continuous aggregates |
 | [timestamp9](https://github.com/optiver/timestamp9) | 1.4.0 | 17, 18, 19 | Nanosecond-precision timestamp type |
@@ -372,6 +372,16 @@ blocked roles.
 > [Profile images](#profile-images-auto-configuration)), so the gateway
 > comes up clean without the "extension not yet created" retries. Set
 > `PGLAYERS_CREATE_EXTENSIONS=none` to opt out.
+
+### pg_duckdb and anon
+
+When `pg_duckdb` and `anon` are both preloaded, DuckDB's parallel PostgreSQL
+table scans can invoke the anonymizer's Rust hooks from a worker thread and
+abort the backend. Combined images containing both default to
+`duckdb.threads = 1` to keep those callbacks on the PostgreSQL thread.
+This disables DuckDB parallel execution in those images; use a custom profile
+without `anon` to retain upstream DuckDB parallelism. Individual extension
+layers and combined images without this pair keep upstream defaults.
 
 ### pg_duckdb and pg_show_plans
 

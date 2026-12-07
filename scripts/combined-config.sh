@@ -98,6 +98,14 @@ if has_ext pg_duckdb && has_ext pg_show_plans; then
 	conf_lines+=("pg_show_plans.is_enabled = off")
 fi
 
+# DuckDB's PostgreSQL heap scans can invoke anon's Rust hooks on a DuckDB
+# worker thread, which pgrx rejects and aborts the backend. Keep execution on
+# the calling PostgreSQL thread when both modules are preloaded. Standalone
+# pg_duckdb images retain upstream parallelism.
+if has_ext anon && has_ext pg_duckdb; then
+	conf_lines+=("duckdb.threads = 1")
+fi
+
 # pgsodium's getkey script lives in the isolated namespace on PG18+.
 if [ "$PG" -ge 18 ] 2>/dev/null && has_ext pgsodium; then
 	conf_lines+=("pgsodium.getkey_script = '/extensions/pgsodium/share/extension/pgsodium_getkey'")

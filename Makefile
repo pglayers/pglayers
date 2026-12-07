@@ -284,7 +284,6 @@ image: ## Build a combined image with all extensions
 		for ext in $(EXTENSIONS); do \
 			ver=$$(./scripts/ext-version.sh "$$ext" "$(PG)"); \
 			[ -z "$$ver" ] && continue; \
-			total=$$((total + 1)); \
 			conflicts=" $$(bash -c 'source extensions/'"$$ext"'/extension.conf && echo "$${CONFLICTS:-}"' | tr ',' ' ') "; \
 			conflict=""; \
 			for kept in $$included_exts; do \
@@ -295,9 +294,10 @@ image: ## Build a combined image with all extensions
 			done; \
 			if [ -n "$$conflict" ]; then \
 				echo "# Excluding $$ext (CONFLICTS with $$conflict)"; \
-				skipped="$${skipped:+$$skipped }$$ext"; \
+				echo "Excluding $$ext (CONFLICTS with $$conflict)" >&2; \
 				continue; \
 			fi; \
+			total=$$((total + 1)); \
 			if [ "$(REGISTRY)" = "local" ]; then \
 				docker image inspect "$(REGISTRY)/$(PREFIX)-$$ext:$(PG)" >/dev/null 2>&1 || { skipped="$${skipped:+$$skipped }$$ext"; continue; }; \
 			else \

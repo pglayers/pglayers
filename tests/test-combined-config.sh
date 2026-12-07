@@ -36,12 +36,71 @@ for pg in 17 18 19; do
     fi
     echo "PASS PG $pg: mixed DuckDB/pg_show_plans default"
 
-    for ext in pg_duckdb pg_show_plans; do
+    output="$(./scripts/combined-config.sh "$pg" anon pg_duckdb)"
+    if ! grep -q 'duckdb.threads = 1' <<< "$output"; then
+        echo "FAIL PG $pg: DuckDB/anon image must keep Rust hooks on the PostgreSQL thread" >&2
+        exit 1
+    fi
+    echo "PASS PG $pg: mixed DuckDB/anon serial execution default"
+
+    for ext in anon pg_duckdb pg_show_plans; do
         output="$(./scripts/combined-config.sh "$pg" "$ext")"
-        if grep -q 'pg_show_plans.is_enabled' <<< "$output"; then
-            echo "FAIL PG $pg: $ext alone must retain upstream capture defaults" >&2
+        if grep -qE 'pg_show_plans.is_enabled|duckdb.threads' <<< "$output"; then
+            echo "FAIL PG $pg: $ext alone must retain upstream defaults" >&2
             exit 1
         fi
         echo "PASS PG $pg: $ext standalone defaults unchanged"
     done
+done
+
+# Deliberate runtime conflicts must not look like missing layer builds in the
+# image manifest: CI requires count == total and an empty missing list.
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "$tmpdir"' EXIT
+export PGLAYERS_TEST_DOCKERFILE="$tmpdir/Dockerfile"
+docker() {
+    case "$*" in
+        'image inspect local/pgx-pg_duckdb:'*)
+            [ "${PGLAYERS_TEST_MISSING_IMAGE:-}" != pg_duckdb ]
+            ;;
+        'image inspect '*) return 0 ;;
+        build\ *)
+            while [ "$#" -gt 0 ]; do
+                if [ "$1" = -f ]; then
+                    cp "$2" "$PGLAYERS_TEST_DOCKERFILE"
+                    return 0
+                fi
+                shift
+            done
+            return 1
+            ;;
+        *) printf 'FAIL unexpected Docker command: %s\n' "$*" >&2; return 1 ;;
+    esac
+}
+export -f docker
+
+for pg in 17 18 19; do
+    make --no-print-directory -s image PG="$pg" PG_TAG="$pg" REGISTRY=local \
+        EXTENSIONS='pg_duckdb pg_lake' SHELL=/bin/bash >/dev/null
+    output="$(cat "$PGLAYERS_TEST_DOCKERFILE")"
+    if [[ "$output" != *'LABEL org.pglayers.extensions.count=1'* \
+        || "$output" != *'LABEL org.pglayers.extensions.total=1'* \
+        || "$output" != *'"missing": []'* \
+        || "$output" == *'COPY --from=local/pgx-pg_lake:'* ]]; then
+        printf 'FAIL PG %s: conflicting layer must not count as missing:\n%s\n' "$pg" "$output" >&2
+        exit 1
+    fi
+    echo "PASS PG $pg: intentional conflict preserves complete-image manifest"
+
+    PGLAYERS_TEST_MISSING_IMAGE=pg_duckdb \
+        make --no-print-directory -s image PG="$pg" PG_TAG="$pg" REGISTRY=local \
+        EXTENSIONS='pg_duckdb pg_lake' SHELL=/bin/bash >/dev/null
+    output="$(cat "$PGLAYERS_TEST_DOCKERFILE")"
+    if [[ "$output" != *'LABEL org.pglayers.extensions.count=1'* \
+        || "$output" != *'LABEL org.pglayers.extensions.total=2'* \
+        || "$output" != *'"missing": ["pg_duckdb"]'* ]]; then
+        printf 'FAIL PG %s: unavailable layer must still count as missing:\n%s\n' "$pg" "$output" >&2
+        exit 1
+    fi
+    echo "PASS PG $pg: unavailable layer still fails complete-image manifest"
 done

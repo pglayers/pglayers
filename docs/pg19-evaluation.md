@@ -1,5 +1,125 @@
 # PostgreSQL 19 extension evaluation
 
+## December 7, 2026 support recheck
+
+Fresh PGDG discovery and stable upstream releases now resolve **69 of 85
+extensions** for PG19, including the `pg_duckdb` enablement in this update.
+The earlier GA/RC2 results below are historical, not the current availability
+matrix.
+
+### Newly enabled: pg_duckdb 1.2.2
+
+[v1.2.2](https://github.com/duckdb/pg_duckdb/releases/tag/v1.2.2) explicitly adds
+PostgreSQL 19 Docker and release builds. The existing prebuilt-image path now
+works without source backports: `pgduckdb/pgduckdb:19-v1.2.2` is published with
+both `linux/amd64` and `linux/arm64` manifests. Its verified index digest is
+`sha256:814a2481ea05f351437c4db18b284131e3242cee00da5ba21408c380b798b938`.
+
+Enable `VERSION_19="v1.2.2"`, retain the same stable pin for PG17/18, and align
+the Dockerfile default and README. The SQL suite also checks a filtered
+PostgreSQL heap scan with `duckdb.force_execution`, in addition to loading,
+executing a constant query, and aggregating DuckDB-generated rows.
+
+Existing profile membership and the `pg_lake` conflict remain unchanged.
+The full PG19 composition selects `pg_duckdb` and excludes `pg_lake`; the
+latter remains available as an individual layer or in a custom profile that
+omits `pg_duckdb`.
+
+Image manifest totals now count the conflict-free selection, not deliberately
+excluded layers. Missing images still populate `missing` and fail CI's unchanged
+complete-image check. Docker-free regressions cover both cases on PG17/18/19.
+
+The new heap-scan check exposed a combined-image crash: DuckDB worker threads
+can invoke anon's Rust hooks, and pgrx aborts on PostgreSQL FFI calls from those
+threads. This reproduces with the current published anon `3.4.0` layer
+(pgrx `0.19.5`) as well as the older local layer; it is not just stale-cache
+behavior. Five repeated scan checks pass with `duckdb.threads = 1`. Generate
+that safe default only when both `anon` and `pg_duckdb` are present, through
+`scripts/combined-config.sh`, for both layer tests and shipped images. This
+trades DuckDB parallel execution for safe co-loading; images without the pair
+retain upstream defaults. Docker-free regressions cover the pair and
+standalone defaults on every supported major.
+
+### PGDG support already enabled, documentation corrected
+
+These packages are present in fresh trixie-pgdg indexes on **both amd64 and
+arm64**. Their PG19 versions were already recorded in
+`.github/apt-versions.json`, and the APT resolver already enables their builds
+automatically. Correct the stale README PG-version columns; do not add
+`VERSION_19` pins to their `extension.conf` files.
+
+| Extension | PG19 Debian package version |
+|-----------|-----------------------------|
+| jsquery | `1.2-4.pgdg13+1` |
+| pg_failover_slots | `1.2.1-3.pgdg13+1` |
+| pgsphere | `1.5.2-2.pgdg13+1` |
+| plprofiler | `4.2.5-6.pgdg13+1` |
+| tds_fdw | `2.0.5-3.pgdg13+1` |
+
+The newly published upstream tds_fdw `v2.0.6` includes PG19 fixes, but PGDG
+still serves its `2.0.5-3` package. Preserve the APT build path and report
+the actual packaged version rather than the upstream tag.
+
+### Still deferred
+
+- No PG19 PGDG package on either architecture: `age`, `db2fce`,
+  `first_last_agg`, `periods`, `pg_similarity`, `pgnodemx`, `pljs`,
+  `prioritize`, `rum`, and `timescaledb`.
+- DocumentDB `v1.2-0` still lacks its required PG19 package, and its gateway
+  Cargo features stop at PG18 (pgrx 0.16.0).
+- The latest stable releases of `pg_durable` (`v0.2.9`), `pg_graphql`
+  (`v1.6.3`), `pg_jsonschema` (`v0.3.4`), `pgvectorscale` (`0.9.1`), and
+  `wrappers` (`v0.6.4`) still expose no PG19 Cargo feature. Do not enable
+  them by adding a version field alone.
+- TimescaleDB `2.32.2` still rejects PG19 in its CMake supported-version
+  guard unless experimental checks are bypassed. RUM's latest stable release
+  remains `1.3.15`; unreleased master fixes do not change package availability.
+
+### Validation
+
+Fresh native amd64 `pg_duckdb` builds pass on PG17/18/19. Fresh PG19 builds
+of all five newly documented APT layers pass, and the six-extension PG19
+layer suite reports **24 passed, zero failed, zero warnings**, including all
+four pg_duckdb SQL checks. README PG19 support columns match availability for
+all 85 configured extensions; APT extensions remain unpinned.
+
+The complete `make test REGISTRY=local PG=<major>` suites pass:
+
+| PostgreSQL | Passed | Failed | Warnings |
+|------------|-------:|-------:|---------:|
+| 17 GA | 3913 | 0 | 0 |
+| 18 GA | 258 | 0 | 2 |
+| 19 GA | 211 | 0 | 0 |
+
+PG18's two warnings are the existing `pgnodemx` SQL-level `fips_mode()`
+collision and its skipped combined integration check. All three suites pass
+the four pg_duckdb checks, including the PostgreSQL heap scan, and detect no
+server crashes. The PG19 suite validates all 69 available layers standalone
+and the 68-layer conflict-free combined set.
+
+Both PG19 profiles pass the unchanged complete-manifest assertion and all
+startup/SQL/crash checks with the compatibility default, including repeat
+runs with the freshly rebuilt anon `3.4.0` layer:
+
+| Profile | Included / selected layers | Passed | Failed |
+|---------|----------------------------:|-------:|-------:|
+| Azure | 27/27 | 30 | 0 |
+| Full | 68/68 | 71 | 0 |
+
+The initial Azure run also exposed an existing readiness-probe race (the test
+client connected while PostgreSQL was starting, logging a FATAL). The final
+profile runs have clean startup logs; no log allowlist or test gate was weakened.
+License checks (85 accepted), profile checks, `make test-harness`, shellcheck
+for the changed shell files and both layer/image runners, and whitespace
+checks pass.
+
+Both upstream pg_duckdb image architectures and both PGDG package indexes
+were checked, but this machine only runs native amd64 Docker builds. Native
+arm64 builds remain required in CI; local runtime results are amd64 only.
+The current anon `3.4.0` PG19 layer was also rebuilt successfully. Other
+unchanged layers in the complete local suites reuse the existing local image
+cache.
+
 ## GA transition: validation passed, publication recovery required
 
 PostgreSQL [19.0 was released on November 19, 2026](https://www.postgresql.org/about/news/postgresql-19-released-3449/).
