@@ -65,6 +65,7 @@ docker() {
             ;;
         'image inspect '*) return 0 ;;
         build\ *)
+            [ "${PGLAYERS_TEST_BUILD_FAILURE:-}" != 1 ] || return 1
             while [ "$#" -gt 0 ]; do
                 if [ "$1" = -f ]; then
                     cp "$2" "$PGLAYERS_TEST_DOCKERFILE"
@@ -104,3 +105,10 @@ for pg in 17 18 19; do
     fi
     echo "PASS PG $pg: unavailable layer still fails complete-image manifest"
 done
+
+if PGLAYERS_TEST_BUILD_FAILURE=1 make --no-print-directory -s image PG=19 \
+    REGISTRY=local EXTENSIONS=pg_duckdb SHELL=/bin/bash >/dev/null 2>&1; then
+    echo 'FAIL make image hid a failed Docker build' >&2
+    exit 1
+fi
+echo 'PASS make image propagates a failed Docker build'

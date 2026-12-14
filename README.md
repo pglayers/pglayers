@@ -122,15 +122,14 @@ The `$system` and `$libdir` suffixes ensure built-in contrib extensions
 | PostgreSQL 18 | Stable |
 | PostgreSQL 19 | Stable |
 
-Supported extensions are built and tested against PG 17, 18, and 19.
-Extension availability varies by major version: some extensions still need
-upstream PG 19 compatibility or PGDG packages. See each extension's PG versions
-in the table below.
+PostgreSQL 17, 18, and 19 receive the same stable support. The layer suite and
+both the `full` and `azure` profile suites are required for all three majors.
+Kubernetes ImageVolume and CloudNativePG integration are required for the
+isolated layout on PostgreSQL 18 and 19.
 
-See the [PG19 extension evaluation](docs/pg19-evaluation.md) for compatibility
-results and remaining blockers.
-CI treats PG19 failures as blocking and validates both its full and Azure
-profile images, plus Kubernetes ImageVolume and CloudNativePG integration.
+Extension availability varies by major version and depends on upstream
+compatibility and PGDG packages. See the table below and the
+[PG19 extension evaluation](docs/pg19-evaluation.md).
 
 ## Available extensions
 
@@ -181,7 +180,7 @@ profile images, plus Kubernetes ImageVolume and CloudNativePG integration.
 | [pg_repack](https://github.com/reorg/pg_repack) | 1.5.3 | 17, 18, 19 | Online table reorganization without heavy locks |
 | [pg_roaringbitmap](https://github.com/ChenHuajun/pg_roaringbitmap) | 1.3.0 | 17, 18, 19 | Roaring bitmap data type for fast set operations |
 | [pg_rrule](https://github.com/Natureshadow/pg_rrule) | 0.3.0 | 17, 18, 19 | iCalendar RRULE recurrence type and occurrence expansion |
-| [pg_similarity](https://github.com/eulerto/pg_similarity) | 1.0 | 17, 18 | Similarity functions (Levenshtein, Jaro-Winkler, Cosine, Jaccard) |
+| [pg_similarity](https://github.com/eulerto/pg_similarity) | 1.0 | 17, 18, 19 | Similarity functions (Levenshtein, Jaro-Winkler, Cosine, Jaccard) |
 | [pg_squeeze](https://github.com/cybertec-postgresql/pg_squeeze) | 1.9.3 | 17, 18, 19 | Remove unused space from tables without heavy locks |
 | [pg_stat_kcache](https://github.com/powa-team/pg_stat_kcache) | 2.3.2 | 17, 18, 19 | Per-query kernel statistics (CPU time, filesystem I/O, page faults) |
 | [pg_stat_monitor](https://github.com/percona/pg_stat_monitor) | 2.4.1 | 17, 18, 19 | Enhanced query statistics with histograms and buckets |
@@ -192,7 +191,7 @@ profile images, plus Kubernetes ImageVolume and CloudNativePG integration.
 | [pgjwt](https://github.com/michelp/pgjwt) | master | 17, 18, 19 | JSON Web Token (JWT) generation and validation |
 | [pglogical](https://github.com/2ndQuadrant/pglogical) | 2.4.7 | 17, 18, 19 | Logical streaming replication using publish/subscribe model |
 | [pgmq](https://github.com/pgmq/pgmq) | 1.13.2 | 17, 18, 19 | Lightweight message queue on Postgres (like AWS SQS/RSMQ) |
-| [pgnodemx](https://github.com/CrunchyData/pgnodemx) | 2.0.1 | 17, 18 | Expose node OS/cgroup metrics as SQL (container-aware monitoring) |
+| [pgnodemx](https://github.com/CrunchyData/pgnodemx) | 2.0.1 | 17, 18, 19 | Expose node OS/cgroup metrics as SQL (container-aware monitoring) |
 | [pgpcre](https://github.com/petere/pgpcre) | 0.20190509 | 17, 18, 19 | Perl-compatible regular expression (PCRE) type and functions |
 | [pgrouting](https://github.com/pgRouting/pgrouting) | 4.0.1 | 17, 18, 19 | Geospatial routing and network analysis on PostGIS |
 | [pgsodium](https://github.com/michelp/pgsodium) | 3.1.11 | 17, 18, 19 | Modern cryptography using libsodium |
@@ -201,7 +200,7 @@ profile images, plus Kubernetes ImageVolume and CloudNativePG integration.
 | [pgtt](https://github.com/darold/pgtt) | 4.5 | 17, 18, 19 | Oracle-style Global Temporary Tables |
 | [pgvector](https://github.com/pgvector/pgvector) | 0.8.5 | 17, 18, 19 | Vector similarity search for AI/embeddings |
 | [pgvectorscale](https://github.com/timescale/pgvectorscale) | 0.9.0 | 17, 18 | High-performance vector search with DiskANN (complements pgvector) |
-| [pljs](https://github.com/plv8/pljs) | 1.0.5 | 17, 18 | JavaScript (QuickJS) procedural language |
+| [pljs](https://github.com/plv8/pljs) | 1.0.7 | 17, 18, 19 | JavaScript (QuickJS) procedural language |
 | [plpgsql_check](https://github.com/okbob/plpgsql_check) | 2.10.1 | 17, 18, 19 | PL/pgSQL linter and validator |
 | [plprofiler](https://github.com/bigsql/plprofiler) | 4.2.5 | 17, 18, 19 | Performance profiler for PL/pgSQL functions |
 | [plv8](https://github.com/plv8/plv8) | 3.2.5 | 17, 18, 19 | JavaScript (V8) procedural language |
@@ -214,7 +213,7 @@ profile images, plus Kubernetes ImageVolume and CloudNativePG integration.
 | [semver](https://github.com/theory/pg-semver) | 0.41.0 | 17, 18, 19 | Semantic version data type |
 | [set_user](https://github.com/pgaudit/set_user) | 4.2.0 | 17, 18, 19 | Auditable privilege escalation control (set_user/reset_user) |
 | [tdigest](https://github.com/tvondra/tdigest) | 1.4.4 | 17, 18, 19 | T-digest for quantile and percentile estimation |
-| [tds_fdw](https://github.com/tds-fdw/tds_fdw) | 2.0.5 | 17, 18, 19 | Foreign data wrapper for SQL Server and Sybase |
+| [tds_fdw](https://github.com/tds-fdw/tds_fdw) | 2.0.6 | 17, 18, 19 | Foreign data wrapper for SQL Server and Sybase |
 | [temporal_tables](https://github.com/arkhipov/temporal_tables) | 1.2.2 | 17, 18, 19 | System-period temporal tables |
 | [timescaledb](https://github.com/timescale/timescaledb) | 2.28.2 | 17, 18 | Time-series hypertables, compression, continuous aggregates |
 | [timestamp9](https://github.com/optiver/timestamp9) | 1.4.0 | 17, 18, 19 | Nanosecond-precision timestamp type |

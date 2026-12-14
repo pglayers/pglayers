@@ -35,16 +35,8 @@ name: CI
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'extensions/**'
-      - 'profiles/**'
-      - 'Dockerfile.apt'
-      - 'Makefile'
-      - 'tests/**'
-      - 'scripts/**'
-      - '.github/apt-versions.json'
-      - '.github/base-image-digests.json'
-      - '.github/workflows/ci.yml'
+    # The required CI gate must also report on documentation-only PRs.
+    # The planner decides whether the Docker suites are needed.
   push:
     branches: [main]
     paths:
@@ -101,7 +93,8 @@ jobs:
       build_apt: ${{ steps.set.outputs.build_apt }}    # apt builds (multi-arch)
       extensions: ${{ steps.set.outputs.extensions }} # promote/manifest matrix
       publish: ${{ steps.set.outputs.publish }}        # 'true' on push/schedule/dispatch
-      rebuild_on_merge: ${{ steps.set.outputs.rebuild_on_merge }} # 'true' when a merge must rebuild before promote
+      stage_layers: ${{ steps.set.outputs.stage_layers }} # can/should this run push staging images?
+      run_tests: ${{ steps.set.outputs.run_tests }}     # are the Docker suites expected to run?
       test_pgs: ${{ steps.set.outputs.test_pgs }}      # PG majors the test jobs cover
       pg_tags: ${{ steps.set.outputs.pg_tags }}        # PG major -> base-image docker tag (pg-tag.sh)
     steps:
@@ -117,6 +110,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
           pg_filter="${{ github.event.inputs.pg_version }}"
           ext_filter="${{ github.event.inputs.extension }}"
@@ -126,11 +120,14 @@ jobs:
           # digest change when a multi-commit rebase merge ends with docs.
           test_changed=""
           build_all=false
+          run_tests=true
           if [ "$event" = "pull_request" ] || [ "$event" = "push" ]; then
             scope="$(bash ./scripts/ci-change-scope.sh "$event" "$CHANGE_BASE" "$CHANGE_HEAD")"
             test_changed="$(jq -r '.changed | join(" ")' <<<"$scope")"
             build_all="$(jq -r '.build_all' <<<"$scope")"
+            run_tests="$(jq -r '.test_required' <<<"$scope")"
           fi
+          [ "$event" != push ] || run_tests=false
 
           # --- full-rebuild triggers ---
           case "$event" in
@@ -153,14 +150,17 @@ jobs:
           # changed layers are rebuilt on the merge before promotion. Trust
           # (promote-only) ONLY a confirmed same-repo PR merge; treat a fork PR,
           # a direct push, or an inconclusive lookup as untrusted -> rebuild.
-          rebuild_on_merge=false
-          if [ "$event" = "push" ]; then
-            head_repo="$(gh api \
-              "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
-              --jq '.[0].head.repo.full_name' 2>/dev/null || true)"
-            [ "$head_repo" = "$GITHUB_REPOSITORY" ] || rebuild_on_merge=true
-            echo "merge head repo: ${head_repo:-<none>} | rebuild_on_merge: $rebuild_on_merge"
-          fi
+          stage_layers=true
+          case "$event" in
+            pull_request) [ "$PR_HEAD_REPO" = "$GITHUB_REPOSITORY" ] || stage_layers=false ;;
+            push)
+              head_repo="$(gh api \
+                "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
+                --jq '.[0].head.repo.full_name' 2>/dev/null || true)"
+              [ "$head_repo" != "$GITHUB_REPOSITORY" ] || stage_layers=false
+              echo "merge head repo: ${head_repo:-<none>} | stage_layers: $stage_layers"
+              ;;
+          esac
 
           extensions="[]"
           build_native="[]"
@@ -257,12 +257,13 @@ jobs:
             echo "build_apt=$build_apt"
             echo "extensions=$extensions"
             echo "publish=$publish"
-            echo "rebuild_on_merge=$rebuild_on_merge"
+            echo "stage_layers=$stage_layers"
+            echo "run_tests=$run_tests"
             echo "test_pgs=$test_pgs"
             echo "pg_tags=$pg_tags"
           } >> "$GITHUB_OUTPUT"
           echo "changed: [$changed_out]"
-          echo "publish: $publish | test_pgs: $test_pgs"
+          echo "publish: $publish | run_tests: $run_tests | test_pgs: $test_pgs"
           echo "native build jobs: $(echo "$build_native" | jq length) | apt build jobs: $(echo "$build_apt" | jq length) | manifest jobs: $(echo "$extensions" | jq length)"
 
   # ---------------------------------------------------------------------------
@@ -284,7 +285,7 @@ jobs:
   # (same-repo only -- forks cannot push to GHCR), schedule and dispatch. On
   # push-to-main it normally does NOT run (the merge reuses the same-repo PR's
   # images via `promote`) -- EXCEPT when the merge came from a fork PR or a
-  # direct push (`rebuild_on_merge`), whose staging tags were never refreshed:
+  # direct push, whose staging tags were never refreshed:
   # then it rebuilds the changed layers so `promote` cannot republish a stale
   # same-version layer.
   #
@@ -295,10 +296,7 @@ jobs:
   build-native:
     needs: matrix
     if: >-
-      ${{ (github.event_name != 'pull_request'
-              || github.event.pull_request.head.repo.full_name == github.repository)
-          && (github.event_name != 'push'
-              || needs.matrix.outputs.rebuild_on_merge == 'true')
+      ${{ needs.matrix.outputs.stage_layers == 'true'
           && fromJson(needs.matrix.outputs.build_native)[0] != null }}
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     permissions:
@@ -361,10 +359,7 @@ jobs:
   build-apt:
     needs: matrix
     if: >-
-      ${{ (github.event_name != 'pull_request'
-              || github.event.pull_request.head.repo.full_name == github.repository)
-          && (github.event_name != 'push'
-              || needs.matrix.outputs.rebuild_on_merge == 'true')
+      ${{ needs.matrix.outputs.stage_layers == 'true'
           && fromJson(needs.matrix.outputs.build_apt)[0] != null }}
     runs-on: ubuntu-24.04
     permissions:
@@ -422,7 +417,7 @@ jobs:
   test:
     needs: [matrix, build-native, build-apt]
     if: >-
-      ${{ github.event_name != 'push' && !cancelled()
+      ${{ needs.matrix.outputs.run_tests == 'true' && !cancelled()
           && needs.matrix.result == 'success'
           && (needs['build-native'].result == 'success' || needs['build-native'].result == 'skipped')
           && (needs['build-apt'].result == 'success' || needs['build-apt'].result == 'skipped') }}
@@ -465,13 +460,13 @@ jobs:
         run: make test REGISTRY=local PG=${{ matrix.pg }} PG_TAG="$PG_TAG"
 
   # ---------------------------------------------------------------------------
-  # Compose the azure profiles and the full PG19 GA image from the assembled
+  # Compose both profiles on every supported major from the assembled
   # layers; test their shipped entrypoints, startup logs and functional SQL.
   # ---------------------------------------------------------------------------
   test-profile:
     needs: [matrix, build-native, build-apt]
     if: >-
-      ${{ github.event_name != 'push' && !cancelled()
+      ${{ needs.matrix.outputs.run_tests == 'true' && !cancelled()
           && needs.matrix.result == 'success'
           && (needs['build-native'].result == 'success' || needs['build-native'].result == 'skipped')
           && (needs['build-apt'].result == 'success' || needs['build-apt'].result == 'skipped') }}
@@ -484,11 +479,6 @@ jobs:
       matrix:
         pg: ${{ fromJson(needs.matrix.outputs.test_pgs) }}
         profile: [azure, full]
-        exclude:
-          - pg: '17'
-            profile: full
-          - pg: '18'
-            profile: full
     name: Test profile ${{ matrix.profile }} (PG ${{ matrix.pg }})
     steps:
       - uses: actions/checkout@v7
@@ -518,11 +508,9 @@ jobs:
         run: |
           make image PG=${{ matrix.pg }} PROFILE=${{ matrix.profile }} REGISTRY=local \
             PG_TAG=${{ fromJson(needs.matrix.outputs.pg_tags)[matrix.pg] }}
-          # GA full-profile coverage must not pass on a partial layer set.
-          if [ '${{ matrix.profile }}' = full ]; then
-            docker run --rm --entrypoint cat pglayers-full:${{ matrix.pg }} /etc/pglayers/manifest.json \
-              | jq -e '.missing == [] and .count == .total and .count > 0'
-          fi
+          # Profile coverage must not pass on a partial layer set.
+          docker run --rm --entrypoint cat pglayers-${{ matrix.profile }}:${{ matrix.pg }} /etc/pglayers/manifest.json \
+            | jq -e '.missing == [] and .count == .total and .count > 0'
           make test-image PG=${{ matrix.pg }} PROFILE=${{ matrix.profile }}
 
   # ---------------------------------------------------------------------------
@@ -531,7 +519,7 @@ jobs:
   integration:
     needs: [matrix, build-native, build-apt]
     if: >-
-      ${{ github.event_name != 'push' && !cancelled()
+      ${{ needs.matrix.outputs.run_tests == 'true' && !cancelled()
           && needs.matrix.result == 'success'
           && (needs['build-native'].result == 'success' || needs['build-native'].result == 'skipped')
           && (needs['build-apt'].result == 'success' || needs['build-apt'].result == 'skipped') }}
@@ -565,9 +553,55 @@ jobs:
           DOCKER_BUILDKIT: '1'
         run: ./scripts/ci-prepare-images.sh ${{ matrix.pg }} pgvector pg_cron postgis
       - name: Install k3d
-        run: curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+        run: |
+          ./scripts/ci-retry.sh curl --fail --silent --show-error --location \
+            --output "$RUNNER_TEMP/k3d" https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64
+          echo "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  $RUNNER_TEMP/k3d" | sha256sum --check
+          sudo install "$RUNNER_TEMP/k3d" /usr/local/bin/k3d
       - name: Run ${{ matrix.target }} integration test
         run: make test-${{ matrix.target }} REGISTRY=local PG=${{ matrix.pg }}
+
+  # Require this check in branch protection. GitHub treats a skipped required
+  # job as passing, so verify that each matrix actually ran when expected.
+  verify:
+    name: CI gate
+    needs: [matrix, checks, build-native, build-apt, test, test-profile, integration]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify required jobs completed
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          expect_result() {
+            local job="$1" expected="$2" actual
+            actual=$(jq -r --arg job "$job" '.[$job].result' <<<"$JOBS")
+            if [ "$actual" != "$expected" ]; then
+              echo "::error::$job concluded $actual; expected $expected"
+              return 1
+            fi
+          }
+
+          expect_result matrix success
+          expect_result checks success
+
+          for job in build-native build-apt; do
+            key="${job//-/_}"
+            expected=$(jq -er --arg key "$key" '.matrix.outputs |
+              if .stage_layers == "true" and (.[$key] | fromjson | length > 0)
+              then "success" else "skipped" end' <<<"$JOBS")
+            expect_result "$job" "$expected"
+          done
+
+          case "$(jq -r '.matrix.outputs.run_tests' <<<"$JOBS")" in
+            true) expected=success ;;
+            false) expected=skipped ;;
+            *) echo "::error::Missing test plan"; exit 1 ;;
+          esac
+          for job in test test-profile integration; do
+            expect_result "$job" "$expected"
+          done
 
   # ---------------------------------------------------------------------------
   # Promote (publish) -- push-to-main / schedule / dispatch only. Retags the
@@ -576,24 +610,18 @@ jobs:
   #
   # On a same-repo push it reuses the images the PR built + tested (gated by
   # branch protection on the PR's green run). On a fork/direct push the
-  # `build-*` jobs above rebuilt the changed layers first (rebuild_on_merge), so
+  # `build-*` jobs above rebuilt the changed layers first, so
   # the staging tags retagged here are fresh, never a stale same-version layer.
   # On schedule/dispatch it runs after this run's own build+test.
   # ---------------------------------------------------------------------------
   manifest:
-    needs: [matrix, checks, build-native, build-apt, test, test-profile, integration]
+    needs: [matrix, verify]
     if: >-
       ${{ always() && !cancelled()
           && needs.matrix.outputs.publish == 'true'
           && github.ref == 'refs/heads/main'
-          && fromJson(needs.matrix.outputs.extensions)[0] != null
-          && needs.matrix.result == 'success'
-          && (needs.checks.result == 'success' || needs.checks.result == 'skipped')
-          && (needs['build-native'].result == 'success' || needs['build-native'].result == 'skipped')
-          && (needs['build-apt'].result == 'success' || needs['build-apt'].result == 'skipped')
-          && (needs.test.result == 'success' || needs.test.result == 'skipped')
-          && (needs['test-profile'].result == 'success' || needs['test-profile'].result == 'skipped')
-          && (needs.integration.result == 'success' || needs.integration.result == 'skipped') }}
+          && needs.verify.result == 'success'
+          && fromJson(needs.matrix.outputs.extensions)[0] != null }}
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -628,11 +656,12 @@ jobs:
 
   # Compose and push profile images from the freshly promoted layers.
   profile-images:
-    needs: [matrix, manifest]
+    needs: [matrix, verify, manifest]
     if: >-
       ${{ always() && !cancelled()
           && needs.matrix.outputs.publish == 'true'
           && github.ref == 'refs/heads/main'
+          && needs.verify.result == 'success'
           && (needs.manifest.result == 'success' || needs.manifest.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:

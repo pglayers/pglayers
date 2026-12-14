@@ -573,6 +573,11 @@ for ext in "${EXTENSIONS[@]}"; do
         continue
     fi
     sql_name="${EXT_SQL_NAMES[$ext]:-$ext}"
+    create_sql="CREATE EXTENSION IF NOT EXISTS ${sql_name}"
+    if [ "$ext" = pgnodemx ]; then
+        # Match its integration test; pgnodemx and pgcrypto both define fips_mode().
+        create_sql="CREATE SCHEMA IF NOT EXISTS pgnodemx_test; ${create_sql} WITH SCHEMA pgnodemx_test"
+    fi
     # Handle extension dependencies (read from extension.conf DEPENDS field)
     deps="$(bash -c "source extensions/${ext}/extension.conf && echo \${DEPENDS:-}")"
     if [ -n "$deps" ]; then
@@ -583,13 +588,13 @@ for ext in "${EXTENSIONS[@]}"; do
         done
     fi
     result="$(docker exec pgx-func-test psql -U postgres -tAc \
-        "CREATE EXTENSION IF NOT EXISTS ${sql_name}; SELECT extname FROM pg_extension WHERE extname='${sql_name}';" 2>&1)" || true
+        "${create_sql}; SELECT extname FROM pg_extension WHERE extname='${sql_name}';" 2>&1)" || true
     # Retry up to 3 times if the server was in recovery mode from a prior crash
     retries=0
     while [ "$retries" -lt 3 ] && echo "$result" | grep -qE "recovery mode|not yet accepting|crash of another|server closed the connection"; do
         wait_for_ready
         result="$(docker exec pgx-func-test psql -U postgres -tAc \
-            "CREATE EXTENSION IF NOT EXISTS ${sql_name}; SELECT extname FROM pg_extension WHERE extname='${sql_name}';" 2>&1)" || true
+            "${create_sql}; SELECT extname FROM pg_extension WHERE extname='${sql_name}';" 2>&1)" || true
         ((retries++)) || true
     done
     # Match the extension name only on a data row (leading tab from -tA), never
