@@ -272,7 +272,9 @@ image: ## Build a combined image with all extensions
 	@# single/empty PLATFORM uses classic docker build against the local store,
 	@# as before (works with REGISTRY=local layers for tests/local dev).
 	@echo "Building combined image $(IMAGE_NAME):$(PG)..."
-	@TMPFILE=$$(mktemp); \
+	@set -e; \
+	TMPFILE=$$(mktemp); \
+	trap 'rm -f "$$TMPFILE"' EXIT; \
 	skipped=""; \
 	included_list=""; \
 	included_label=""; \
@@ -398,8 +400,7 @@ image: ## Build a combined image with all extensions
 		./scripts/verify-multiarch.sh $(IMAGE_TAG) $(subst $(comma), ,$(PLATFORM)); \
 	else \
 		docker build -t $(IMAGE_TAG) -f "$$TMPFILE" .; \
-	fi; \
-	rm -f "$$TMPFILE"
+	fi
 	@echo "Done: $(IMAGE_TAG)"
 
 clean: _check-ext ## Remove built image for a single extension

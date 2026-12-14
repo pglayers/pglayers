@@ -1,5 +1,19 @@
 # PostgreSQL 19 extension evaluation
 
+## December 14, 2026 CI parity
+
+PostgreSQL 19 is a stable target alongside 17 and 18. The merge gate requires
+the layer and complete `azure` and `full` profile suites on all three majors,
+plus Kubernetes ImageVolume and CloudNativePG on both isolated majors.
+
+The December APT monitor updates added PG19 availability for `pg_similarity`,
+`pgnodemx`, and `pljs`. Installing `pgnodemx` into the default schema collided
+with `pgcrypto`'s `fips_mode()` and failed the PG19 full-profile checks on
+PRs #202–#204, which auto-merged because only `Test PG 17` was required. The
+test suites install `pgnodemx` in its own schema so both extensions are tested
+in the same database. Applications using both extensions can also install them
+in different schemas.
+
 ## December 7, 2026 support recheck
 
 Fresh PGDG discovery and stable upstream releases now resolve **69 of 85

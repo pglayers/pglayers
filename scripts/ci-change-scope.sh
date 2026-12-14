@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Plan layer changes over a complete GitHub push or pull-request range.
 # Usage: ci-change-scope.sh <push|pull_request> <before|pr-base> <after|pr-head>
-# Emits JSON: {changed: [extension directories], build_all: boolean}.
+# Emits JSON: {changed: [extension directories], build_all: boolean, test_required: boolean}.
 set -euo pipefail
 
 event="${1:?usage: ci-change-scope.sh <event> <base> <head>}"
@@ -33,6 +33,10 @@ esac
 echo "CI change range ($event): $base..$head" >&2
 files="$(git diff --name-only --no-renames "$base" "$head")"
 changed="$(printf '%s\n' "$files" | awk -F/ '$1 == "extensions" {print $2}')"
+test_required=false
+if grep -qE '^(extensions/|profiles/|tests/|scripts/|\.github/workflows/|\.github/(apt-versions|base-image-digests)\.json$|Dockerfile(\.apt)?$|\.dockerignore$|Makefile$)' <<<"$files"; then
+    test_required=true
+fi
 
 if grep -qxF 'Dockerfile.apt' <<<"$files"; then
     for dir in extensions/*/; do
@@ -58,4 +62,5 @@ if grep -qE '^(\.github/workflows/ci\.yml$|\.github/base-image-digests\.json$|Ma
 fi
 
 printf '%s\n' "$changed" | jq -Rsc --argjson build_all "$build_all" \
-    '{changed: (split("\n") | map(select(length > 0)) | unique), build_all: $build_all}'
+    --argjson test_required "$test_required" \
+    '{changed: (split("\n") | map(select(length > 0)) | unique), $build_all, $test_required}'

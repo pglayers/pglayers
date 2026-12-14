@@ -44,18 +44,20 @@ commit 'change source layer' >/dev/null
 echo documentation >> README.md
 head="$(commit 'docs-only final commit')"
 expect_scope 'push includes earlier source changes before docs' \
-    '{"changed":["alpha"],"build_all":false}' push "$initial" "$head"
+    '{"changed":["alpha"],"build_all":false,"test_required":true}' push "$initial" "$head"
 expect_scope 'PR includes all commits, not just its last commit' \
-    '{"changed":["alpha"],"build_all":false}' pull_request "$initial" "$head"
+    '{"changed":["alpha"],"build_all":false,"test_required":true}' pull_request "$initial" "$head"
 expect_scope 'docs-only push does not select layers' \
-    '{"changed":[],"build_all":false}' push "$head~1" "$head"
+    '{"changed":[],"build_all":false,"test_required":false}' push "$head~1" "$head"
+expect_scope 'docs-only PR does not require the Docker suites' \
+    '{"changed":[],"build_all":false,"test_required":false}' pull_request "$head~1" "$head"
 
 # A later unrelated main change must not be attributed to the PR.
 git switch -qc base-advanced "$initial"
 echo unrelated >> extensions/charlie/Dockerfile
 advanced="$(commit 'unrelated main layer change')"
 expect_scope 'PR uses merge base and excludes unrelated main edits' \
-    '{"changed":["alpha"],"build_all":false}' pull_request "$advanced" "$head"
+    '{"changed":["alpha"],"build_all":false,"test_required":true}' pull_request "$advanced" "$head"
 
 # The old APT snapshot must come from the full range's base, not HEAD~1.
 git switch -qc apt-update "$initial"
@@ -66,9 +68,9 @@ apt_head="$(commit 'docs after APT update')"
 # Dirty worktree data must not influence the selected head snapshot.
 echo '{"charlie":{"19":"999"}}' > .github/apt-versions.json
 expect_scope 'APT delta uses event snapshots despite docs or dirty worktree' \
-    '{"changed":["bravo"],"build_all":false}' push "$initial" "$apt_head"
+    '{"changed":["bravo"],"build_all":false,"test_required":true}' push "$initial" "$apt_head"
 expect_scope 'PR detects earlier APT updates' \
-    '{"changed":["bravo"],"build_all":false}' pull_request "$initial" "$apt_head"
+    '{"changed":["bravo"],"build_all":false,"test_required":true}' pull_request "$initial" "$apt_head"
 # Restore only this fixture's deliberate edit before switching branches.
 git show "$apt_head:.github/apt-versions.json" > .github/apt-versions.json
 
@@ -78,7 +80,7 @@ commit 'shared template change' >/dev/null
 echo documentation >> README.md
 head="$(commit 'docs after template')"
 expect_scope 'shared APT template includes only template consumers' \
-    '{"changed":["bravo"],"build_all":false}' push "$initial" "$head"
+    '{"changed":["bravo"],"build_all":false,"test_required":true}' push "$initial" "$head"
 
 # Every plumbing trigger must survive a docs-only final commit, just like #179.
 index=0
@@ -90,11 +92,11 @@ for path in .github/base-image-digests.json .github/workflows/ci.yml Makefile sc
     echo documentation >> README.md
     head="$(commit 'docs after plumbing')"
     expect_scope "full rebuild/promotion for earlier $path change" \
-        '{"changed":[],"build_all":true}' push "$initial" "$head"
+        '{"changed":[],"build_all":true,"test_required":true}' push "$initial" "$head"
 done
 
 expect_scope 'new-branch push compares the entire tree' \
-    '{"changed":["alpha","bravo","charlie"],"build_all":true}' \
+    '{"changed":["alpha","bravo","charlie"],"build_all":true,"test_required":true}' \
     push 0000000000000000000000000000000000000000 "$initial"
 
 for event in push pull_request; do

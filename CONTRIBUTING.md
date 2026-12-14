@@ -255,8 +255,10 @@ actionlint
 make check-licenses
 make check-profiles
 
-# Functional tests (scope to your extension; also run PG 18)
-PGLAYERS_EXTENSIONS="<name>" bash tests/test-layers.sh local 17
+# Functional tests (scope to your extension on all supported majors)
+for pg in 17 18 19; do
+    PGLAYERS_EXTENSIONS="<name>" bash tests/test-layers.sh local "$pg" || break
+done
 ```
 
 ### Submit
@@ -266,11 +268,17 @@ git add extensions/<name>/ tests/test-layers.sh profiles/ README.md
 git commit -m "feat(extensions): add <name>"
 ```
 
-Open a PR against `main`. CI runs the full test suite for PG 17, 18, and 19.
-Build and test failures block CI for every supported major.
-The suite checks the running server's GA major; a supported extension that
-fails to build is a failure, not a skipped test. CI also tests every Azure
-profile, the complete PG19 full profile, and Kubernetes/CNPG on PG18 and PG19.
+Open a PR against `main`. For changes to build or test inputs, CI runs the layer
+suite and tests complete `azure` and `full` images on PostgreSQL 17, 18, and 19.
+CI also tests Kubernetes ImageVolume and CloudNativePG on PostgreSQL 18 and 19,
+which support the isolated layout. The suite verifies the running server's GA
+major and fails if a supported extension cannot build.
+
+Branch protection requires the GitHub Actions **CI gate** check. It requires
+static checks and all planned builds and tests to succeed before manual or
+automatic merges. On documentation-only PRs it reports after static checks,
+without starting Docker jobs. When adding a CI job that should block merges,
+include it in the gate's dependencies and result checks.
 
 CI plans layer changes over the entire event range: `before..after` for a
 push (including every commit in a rebase merge), and the merge base through

@@ -49,16 +49,13 @@ docker run -d --name "$CONTAINER" \
 printf -- "Waiting for PostgreSQL..."
 for i in $(seq 1 60); do
     logs="$(docker logs "$CONTAINER" 2>&1)"
-    if grep -q 'PostgreSQL init process complete; ready for start up' <<<"$logs"; then
-        post_init_log="$(printf '%s\n' "$logs" \
-            | awk '/PostgreSQL init process complete; ready for start up/{p=1} p')"
-        if grep -q 'database system is ready to accept connections' <<<"$post_init_log" \
-           && docker exec "$CONTAINER" psql -U postgres -h 127.0.0.1 -tAc "SELECT 1" >/dev/null 2>&1; then
-            echo " ready."
-            break
-        fi
-    elif docker exec "$CONTAINER" psql -U postgres -h 127.0.0.1 -tAc "SELECT 1" >/dev/null 2>&1; then
-        # Existing data directories skip docker-entrypoint's init marker.
+    # The temporary initdb server listens only on a Unix socket. Wait for a
+    # ready message after the TCP listener appears before making any probes:
+    # probing during boot can itself log FATAL: the database system is starting up.
+    if awk '/listening on IPv[46] address/ { tcp = 1 }
+            tcp && /database system is ready to accept connections/ { ready = 1 }
+            END { exit !ready }' <<<"$logs" \
+        && docker exec "$CONTAINER" psql -U postgres -h 127.0.0.1 -tAc "SELECT 1" >/dev/null 2>&1; then
         echo " ready."
         break
     fi
